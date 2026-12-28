@@ -1,0 +1,113 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Fixture = {
+  fixture: { id: number; date: string; status: { short: string; long: string } };
+  league: { name: string; country: string; logo: string };
+  teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
+  goals: { home: number | null; away: number | null };
+};
+type Analysis = { homeRate: number; awayRate: number; combinedRate: number; homeGames: number; awayGames: number; sample: string };
+
+function localTime(date: string) {
+  return new Intl.DateTimeFormat("es-VE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Caracas" }).format(new Date(date));
+}
+function dayLabel() {
+  return new Intl.DateTimeFormat("es-VE", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Caracas" }).format(new Date());
+}
+
+export default function Home() {
+  const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [analyses, setAnalyses] = useState<Record<number, Analysis>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const response = await fetch("/api/fixtures", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudieron cargar los partidos.");
+      setFixtures(data.fixtures || []);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error de conexión.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 60 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  async function analyze(id: number) {
+    setAnalyses(old => ({ ...old }));
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fixtureId: id })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo analizar.");
+      setAnalyses(old => ({ ...old, [id]: data.analysis }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error al analizar.");
+    }
+  }
+
+  const upcoming = fixtures.filter(f => !["FT", "AET", "PEN"].includes(f.fixture.status.short));
+  const completed = fixtures.filter(f => ["FT", "AET", "PEN"].includes(f.fixture.status.short));
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark">O3.5</span><span>OVER <b>3.5</b> RADAR<small>FOOTBALL GOALS INTELLIGENCE</small></span></a>
+        <div className="top-actions"><span className="live-dot">SISTEMA ACTIVO</span><button className="refresh" onClick={load} disabled={refreshing}>↻ {refreshing ? "Actualizando" : "Actualizar"}</button></div>
+      </header>
+
+      <section className="hero">
+        <div><div className="eyebrow"><span className="pulse" /> RADAR DIARIO · DATOS EN VIVO</div>
+          <h1>Encuentra partidos<br /><em>con tendencia a goles.</em></h1>
+          <p>Explora la jornada mundial y revisa qué equipos muestran mayor frecuencia histórica de 4 o más goles.</p>
+        </div>
+        <div className="date-card"><span>JORNADA DE HOY</span><strong>{dayLabel()}</strong><small>HORARIO VENEZUELA · UTC−4</small></div>
+      </section>
+
+      <section className="stats">
+        <div className="stat"><span>PARTIDOS DEL DÍA</span><strong>{fixtures.length}</strong><small>Según disponibilidad de la API</small></div>
+        <div className="stat"><span>POR COMENZAR / EN JUEGO</span><strong>{upcoming.length}</strong><small>Encuentros de la jornada</small></div>
+        <div className="stat"><span>FINALIZADOS</span><strong>{completed.length}</strong><small>Resultados registrados</small></div>
+        <div className="stat"><span>FILTRO DE REFERENCIA</span><strong>70%</strong><small>Frecuencia histórica objetivo</small></div>
+      </section>
+
+      <div className="section-heading"><div><span className="eyebrow">CALENDARIO GLOBAL</span><h2>Partidos de hoy</h2></div><span className="timezone">◷ Caracas · UTC−4</span></div>
+      {error && <div className="notice">{error}{error.includes("API_FOOTBALL_KEY") && <span> Configura la clave API_FOOTBALL_KEY en Vercel para activar los datos.</span>}</div>}
+      {loading ? <div className="empty">Conectando con el calendario de fútbol…</div> :
+        fixtures.length === 0 ? <div className="empty">No hay partidos disponibles para hoy en la cobertura de la API.</div> :
+        <div className="fixture-list">{fixtures.map(f => {
+          const a = analyses[f.fixture.id];
+          const finished = ["FT", "AET", "PEN"].includes(f.fixture.status.short);
+          return <article className="fixture" key={f.fixture.id}>
+            <div className="league"><img src={f.league.logo} alt="" /> <span>{f.league.country} · {f.league.name}</span><span className="match-status">{finished ? "FINALIZADO" : f.fixture.status.short === "LIVE" ? "EN JUEGO" : "PROGRAMADO"}</span></div>
+            <div className="match-main">
+              <div className="team home"><img src={f.teams.home.logo} alt="" /><strong>{f.teams.home.name}</strong></div>
+              <div className="score">{finished ? <><b>{f.goals.home}</b><i>:</i><b>{f.goals.away}</b></> : <><b>{localTime(f.fixture.date)}</b><small>HORA VET</small></>}</div>
+              <div className="team away"><img src={f.teams.away.logo} alt="" /><strong>{f.teams.away.name}</strong></div>
+            </div>
+            <div className="analysis-row">
+              <span>{a ? <>Frecuencia combinada: <b className={a.combinedRate >= 70 ? "good" : ""}>{a.combinedRate}%</b> <small>({a.sample})</small></> : "Análisis histórico de goles no calculado"}</span>
+              <button className="analyze" onClick={() => analyze(f.fixture.id)}>{a ? "Actualizar análisis" : "Analizar +3.5"} ↗</button>
+            </div>
+            {a && <div className="analysis-detail"><span>Local: <b>{a.homeRate}%</b> en {a.homeGames} juegos</span><span>Visitante: <b>{a.awayRate}%</b> en {a.awayGames} juegos</span><small>Frecuencia observada, no probabilidad predictiva.</small></div>}
+          </article>;
+        })}</div>}
+      <footer><span>OVER 3.5 RADAR</span><span>Estadísticas informativas · No garantiza resultados</span><span>Actualización automática cada hora</span></footer>
+    </main>
+  );
+}
