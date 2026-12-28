@@ -46,11 +46,6 @@ async function teamRate(teamId: number, key: string) {
       errors.push(error instanceof Error ? error.message : `Error consultando temporada ${season}`);
       continue;
     }
-    const providerError = apiError(data);
-    if (!response.ok || providerError) {
-      errors.push(providerError || `Error consultando temporada ${season}`);
-      continue;
-    }
     if (Array.isArray(data.response)) allMatches.push(...data.response);
   }
 
