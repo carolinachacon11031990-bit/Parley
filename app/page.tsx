@@ -23,7 +23,9 @@ export default function Home() {
   const [analyses, setAnalyses] = useState<Record<number, Analysis>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);\n  const [batchRunning, setBatchRunning] = useState(false);\n  const [batchProgress, setBatchProgress] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [batchProgress, setBatchProgress] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
