@@ -63,8 +63,8 @@ export default function Home() {
 
   async function analyzeBatch() {
     if (batchRunning) return;
-    const candidates = fixtures.filter(f => !analyses[f.fixture.id]).slice(0, 10);
-    if (!candidates.length) { setBatchProgress("Los primeros 10 partidos ya tienen análisis."); return; }
+    const candidates = fixtures.filter(f => !analyses[f.fixture.id]).slice(0, 5);
+    if (!candidates.length) { setBatchProgress("Los primeros 5 partidos ya tienen análisis."); return; }
     setBatchRunning(true);
     for (let i = 0; i < candidates.length; i++) {
       setBatchProgress(`Analizando ${i + 1} de ${candidates.length}: ${candidates[i].teams.home.name} – ${candidates[i].teams.away.name}`);
@@ -101,12 +101,12 @@ export default function Home() {
       </section>
 
       <section className="top-ranking">
-        <div className="section-heading"><div><span className="eyebrow">SELECCIÓN AUTOMÁTICA</span><h2>TOP 10 OVER 3.5</h2></div><button className="analyze" onClick={analyzeBatch} disabled={batchRunning}>{batchRunning ? "Analizando…" : "Analizar próximos 10"} ↗</button></div>
-        <p className="ranking-note">Ranking provisional de los partidos evaluados, ordenado por frecuencia histórica combinada. El plan gratuito obliga a consultar por etapas.</p>
+        <div className="section-heading"><div><span className="eyebrow">SELECCIÓN AUTOMÁTICA</span><h2>TOP 5 OVER 3.5</h2></div><button className="analyze" onClick={analyzeBatch} disabled={batchRunning}>{batchRunning ? "Analizando…" : "Analizar próximos 5"} ↗</button></div>
+        <p className="ranking-note">Top 5 provisional de los partidos evaluados, ordenado por frecuencia histórica combinada. El plan gratuito obliga a consultar por etapas.</p>
         {batchProgress && <div className="notice">{batchProgress}{batchRunning ? " Mantén esta página abierta." : ""}</div>}
-        {Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 10).length === 0
+        {Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 5).length === 0
           ? <div className="empty">Todavía no hay partidos evaluados. Pulsa «Analizar próximos 10» para comenzar.</div>
-          : <div className="fixture-list">{Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 10).map(([id, a], index) => {
+          : <div className="fixture-list">{Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 5).map(([id, a], index) => {
             const match = fixtures.find(f => f.fixture.id === Number(id));
             if (!match) return null;
             return <article className="fixture" key={id}><div className="league"><span>#{index + 1} · {match.league.country} · {match.league.name}</span><span className="match-status">{a.combinedRate! >= 70 ? "SUPERA 70%" : "BAJO 70%"}</span></div><div className="match-main"><div className="team home"><img src={match.teams.home.logo} alt="" /><strong>{match.teams.home.name}</strong></div><div className="score"><b className={a.combinedRate! >= 70 ? "good" : ""}>{a.combinedRate}%</b><small>FRECUENCIA</small></div><div className="team away"><img src={match.teams.away.logo} alt="" /><strong>{match.teams.away.name}</strong></div></div><div className="analysis-detail"><span>Local: <b>{a.homeRate ?? "Sin datos"}{a.homeRate === null ? "" : "%"}</b> ({a.homeGames} juegos)</span><span>Visitante: <b>{a.awayRate ?? "Sin datos"}{a.awayRate === null ? "" : "%"}</b> ({a.awayGames} juegos)</span><small>Frecuencia histórica observada; no es una probabilidad predictiva.</small></div></article>;
@@ -114,11 +114,11 @@ export default function Home() {
       </section>
 
       <section className="top-ranking">
-        <div className="section-heading"><div><span className="eyebrow">SELECCIÓN AUTOMÁTICA</span><h2>TOP 10 AMBOS MARCAN</h2></div></div>
+        <div className="section-heading"><div><span className="eyebrow">SELECCIÓN AUTOMÁTICA</span><h2>TOP 5 AMBOS MARCAN</h2></div></div>
         <p className="ranking-note">Ordenado por frecuencia histórica de partidos en los que ambos equipos anotaron, usando los últimos encuentros disponibles de cada club (temporadas 2022–2024).</p>
-        {Object.entries(analyses).filter(([, a]) => a.combinedBttsRate !== null).sort((x, y) => (y[1].combinedBttsRate ?? -1) - (x[1].combinedBttsRate ?? -1)).slice(0, 10).length === 0
+        {Object.entries(analyses).filter(([, a]) => a.combinedBttsRate !== null).sort((x, y) => (y[1].combinedBttsRate ?? -1) - (x[1].combinedBttsRate ?? -1)).slice(0, 5).length === 0
           ? <div className="empty">Aún no hay datos de ambos marcan. Analiza partidos para llenar este ranking.</div>
-          : <div className="fixture-list">{Object.entries(analyses).filter(([, a]) => a.combinedBttsRate !== null).sort((x, y) => (y[1].combinedBttsRate ?? -1) - (x[1].combinedBttsRate ?? -1)).slice(0, 10).map(([id, a], index) => {
+          : <div className="fixture-list">{Object.entries(analyses).filter(([, a]) => a.combinedBttsRate !== null).sort((x, y) => (y[1].combinedBttsRate ?? -1) - (x[1].combinedBttsRate ?? -1)).slice(0, 5).map(([id, a], index) => {
             const match = fixtures.find(f => f.fixture.id === Number(id));
             if (!match) return null;
             return <article className="fixture" key={`btts-${id}`}><div className="league"><span>#{index + 1} · {match.league.country} · {match.league.name}</span><span className="match-status">{a.combinedBttsRate! >= 70 ? "FRECUENCIA ALTA" : "FRECUENCIA OBSERVADA"}</span></div><div className="match-main"><div className="team home"><img src={match.teams.home.logo} alt="" /><strong>{match.teams.home.name}</strong></div><div className="score"><b className={a.combinedBttsRate! >= 70 ? "good" : ""}>{a.combinedBttsRate}%</b><small>AMBOS MARCAN</small></div><div className="team away"><img src={match.teams.away.logo} alt="" /><strong>{match.teams.away.name}</strong></div></div><div className="analysis-detail"><span>Local: <b>{a.homeBttsRate === null ? "Sin datos" : `${a.homeBttsRate}%`}</b></span><span>Visitante: <b>{a.awayBttsRate === null ? "Sin datos" : `${a.awayBttsRate}%`}</b></span><small>Frecuencia histórica, no probabilidad predictiva.</small></div></article>;
