@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const BASE = "https://v3.football.api-sports.io";
-type Match = { goals: { home: number | null; away: number | null } };
+type Match = {
+  fixture: { date: string; status: { short: string } };
+  goals: { home: number | null; away: number | null };
+};
 
 function apiError(data: any) {
   if (!data?.errors) return "";
@@ -15,8 +18,10 @@ function apiError(data: any) {
   return String(data.errors);
 }
 
-async function teamRate(teamId: number, key: string) {
-  const response = await fetch(`${BASE}/fixtures?team=${teamId}&last=10`, {
+// The API-Football free plan blocks the "last" parameter.
+// Fetch the team's season fixtures, then select its 10 most recent completed matches.
+async function teamRate(teamId: number, season: number, key: string) {
+  const response = await fetch(`${BASE}/fixtures?team=${teamId}&season=${season}`, {
     headers: { "x-apisports-key": key }, cache: "no-store"
   });
   const data = await response.json();
@@ -26,14 +31,19 @@ async function teamRate(teamId: number, key: string) {
   }
 
   const matches: Match[] = Array.isArray(data.response) ? data.response : [];
-  const valid = matches.filter(m =>
-    m?.goals && m.goals.home !== null && m.goals.home !== undefined &&
-    m.goals.away !== null && m.goals.away !== undefined
-  );
-  const over = valid.filter(m => m.goals.home! + m.goals.away! >= 4).length;
+  const completed = matches
+    .filter(m =>
+      ["FT", "AET", "PEN"].includes(m?.fixture?.status?.short) &&
+      m?.goals && m.goals.home !== null && m.goals.home !== undefined &&
+      m.goals.away !== null && m.goals.away !== undefined
+    )
+    .sort((a, b) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime())
+    .slice(0, 10);
+
+  const over = completed.filter(m => m.goals.home! + m.goals.away! >= 4).length;
   return {
-    rate: valid.length ? Math.round(over / valid.length * 100) : null,
-    games: valid.length,
+    rate: completed.length ? Math.round(over / completed.length * 100) : null,
+    games: completed.length,
     over
   };
 }
@@ -63,9 +73,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "El proveedor no devolvió información para este partido." }, { status: 404 });
     }
 
+    const season = Number(fixture.league?.season);
+    if (!Number.isInteger(season)) {
+      throw new Error("El proveedor no informó la temporada de esta competición.");
+    }
+
     const [home, away] = await Promise.all([
-      teamRate(fixture.teams.home.id, key),
-      teamRate(fixture.teams.away.id, key)
+      teamRate(fixture.teams.home.id, season, key),
+      teamRate(fixture.teams.away.id, season, key)
     ]);
 
     const totalGames = home.games + away.games;
@@ -78,7 +93,7 @@ export async function POST(request: NextRequest) {
       combinedRate,
       homeGames: home.games,
       awayGames: away.games,
-      sample: `${totalGames} partidos recientes`
+      sample: `${totalGames} partidos recientes de la temporada ${season}`
     }});
   } catch (error) {
     return NextResponse.json({
