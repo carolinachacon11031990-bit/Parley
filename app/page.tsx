@@ -1,3 +1,4 @@
+// Actualización TOP 5: redeploy trigger
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
