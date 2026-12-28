@@ -53,10 +53,13 @@ async function teamRate(teamId: number, key: string) {
   }
 
   const over = completed.filter(m => m.goals.home! + m.goals.away! >= 4).length;
+  const btts = completed.filter(m => m.goals.home! > 0 && m.goals.away! > 0).length;
   return {
     rate: completed.length ? Math.round(over / completed.length * 100) : null,
+    bttsRate: completed.length ? Math.round(btts / completed.length * 100) : null,
     games: completed.length,
-    over
+    over,
+    btts
   };
 }
 
@@ -93,11 +96,16 @@ export async function POST(request: NextRequest) {
     const totalGames = home.games + away.games;
     const totalOver = home.over + away.over;
     const combinedRate = totalGames ? Math.round(totalOver / totalGames * 100) : null;
+    const totalBtts = home.btts + away.btts;
+    const combinedBttsRate = totalGames ? Math.round(totalBtts / totalGames * 100) : null;
 
     return NextResponse.json({ analysis: {
       homeRate: home.rate,
       awayRate: away.rate,
       combinedRate,
+      homeBttsRate: home.bttsRate,
+      awayBttsRate: away.bttsRate,
+      combinedBttsRate,
       homeGames: home.games,
       awayGames: away.games,
       sample: `${totalGames} partidos recientes disponibles (temporadas 2022–2024)`
