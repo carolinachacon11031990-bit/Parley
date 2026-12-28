@@ -25,17 +25,6 @@ export async function GET() {
       return data;
     }, ["api-football-fixtures", date, key.slice(-6)], { revalidate: 3600 });
     const data = await getFixtures();
-    if (data.errors && Object.keys(data.errors).length) {
-      const details = Array.isArray(data.errors)
-        ? data.errors.join("; ")
-        : typeof data.errors === "object"
-          ? Object.entries(data.errors).filter(([, value]) => value !== null && value !== "" && value !== false).map(([name, value]) => `${name}: ${String(value)}`).join("; ")
-          : String(data.errors || "");
-      console.error("API-Football fixtures error", response.status, details);
-      return NextResponse.json({
-        error: details ? `API-Football: ${details}` : "API-Football no pudo devolver el calendario."
-      }, { status: 502 });
-    }
     return NextResponse.json({ fixtures: data.response || [], date, timezone: "America/Caracas" });
   } catch (error) {
     return NextResponse.json({
