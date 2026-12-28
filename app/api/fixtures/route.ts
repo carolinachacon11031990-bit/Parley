@@ -11,7 +11,7 @@ export async function GET() {
   }).format(new Date());
   try {
     const response = await fetch(`${BASE}/fixtures?date=${date}&timezone=America/Caracas`, {
-      headers: { "x-apisports-key": key }, next: { revalidate: 0 }
+      headers: { "x-apisports-key": key }, next: { revalidate: 300 }
     });
     const data = await response.json();
     if (!response.ok || data.errors && Object.keys(data.errors).length) {
