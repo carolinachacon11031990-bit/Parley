@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const BASE = "https://v3.football.api-sports.io";
+const FREE_PLAN_SEASONS = [2024, 2023, 2022];
 type Match = {
   fixture: { date: string; status: { short: string } };
   goals: { home: number | null; away: number | null };
@@ -18,27 +19,38 @@ function apiError(data: any) {
   return String(data.errors);
 }
 
-// The API-Football free plan blocks the "last" parameter.
-// Fetch the team's season fixtures, then select its 10 most recent completed matches.
-async function teamRate(teamId: number, season: number, key: string) {
-  const response = await fetch(`${BASE}/fixtures?team=${teamId}&season=${season}`, {
-    headers: { "x-apisports-key": key }, cache: "no-store"
-  });
-  const data = await response.json();
-  const providerError = apiError(data);
-  if (!response.ok || providerError) {
-    throw new Error(providerError || "El proveedor no pudo consultar el historial del equipo.");
+async function teamRate(teamId: number, key: string) {
+  const allMatches: Match[] = [];
+  const errors: string[] = [];
+
+  // Free API subscriptions may only expose historical seasons (2022–2024).
+  for (const season of FREE_PLAN_SEASONS) {
+    const response = await fetch(`${BASE}/fixtures?team=${teamId}&season=${season}`, {
+      headers: { "x-apisports-key": key }, cache: "no-store"
+    });
+    const data = await response.json();
+    const providerError = apiError(data);
+    if (!response.ok || providerError) {
+      errors.push(providerError || `Error consultando temporada ${season}`);
+      continue;
+    }
+    if (Array.isArray(data.response)) allMatches.push(...data.response);
   }
 
-  const matches: Match[] = Array.isArray(data.response) ? data.response : [];
-  const completed = matches
+  const completed = allMatches
     .filter(m =>
       ["FT", "AET", "PEN"].includes(m?.fixture?.status?.short) &&
       m?.goals && m.goals.home !== null && m.goals.home !== undefined &&
       m.goals.away !== null && m.goals.away !== undefined
     )
     .sort((a, b) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime())
+    .filter((match, index, list) => list.findIndex(x => x.fixture.date === match.fixture.date &&
+      x.goals.home === match.goals.home && x.goals.away === match.goals.away) === index)
     .slice(0, 10);
+
+  if (!completed.length && errors.length === FREE_PLAN_SEASONS.length) {
+    throw new Error(`El plan gratuito no permitió consultar el historial: ${errors[0]}`);
+  }
 
   const over = completed.filter(m => m.goals.home! + m.goals.away! >= 4).length;
   return {
@@ -73,14 +85,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "El proveedor no devolvió información para este partido." }, { status: 404 });
     }
 
-    const season = Number(fixture.league?.season);
-    if (!Number.isInteger(season)) {
-      throw new Error("El proveedor no informó la temporada de esta competición.");
-    }
-
     const [home, away] = await Promise.all([
-      teamRate(fixture.teams.home.id, season, key),
-      teamRate(fixture.teams.away.id, season, key)
+      teamRate(fixture.teams.home.id, key),
+      teamRate(fixture.teams.away.id, key)
     ]);
 
     const totalGames = home.games + away.games;
@@ -93,7 +100,7 @@ export async function POST(request: NextRequest) {
       combinedRate,
       homeGames: home.games,
       awayGames: away.games,
-      sample: `${totalGames} partidos recientes de la temporada ${season}`
+      sample: `${totalGames} partidos recientes disponibles (temporadas 2022–2024)`
     }});
   } catch (error) {
     return NextResponse.json({
