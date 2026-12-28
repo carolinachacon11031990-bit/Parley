@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 
 const BASE = "https://v3.football.api-sports.io";
 const FREE_PLAN_SEASONS = [2024, 2023, 2022];
@@ -6,6 +7,19 @@ type Match = {
   fixture: { date: string; status: { short: string } };
   goals: { home: number | null; away: number | null };
 };
+
+async function cachedApi(url: string, key: string) {
+  const read = unstable_cache(async () => {
+    const response = await fetch(url, {
+      headers: { "x-apisports-key": key }, cache: "no-store"
+    });
+    const data = await response.json();
+    const error = apiError(data);
+    if (!response.ok || error) throw new Error(error || `API-Football respondió con estado ${response.status}.`);
+    return data;
+  }, ["api-football-analysis", url, key.slice(-6)], { revalidate: 86400 });
+  return read();
+}
 
 function apiError(data: any) {
   if (!data?.errors) return "";
@@ -25,10 +39,13 @@ async function teamRate(teamId: number, key: string) {
 
   // Free API subscriptions may only expose historical seasons (2022–2024).
   for (const season of FREE_PLAN_SEASONS) {
-    const response = await fetch(`${BASE}/fixtures?team=${teamId}&season=${season}`, {
-      headers: { "x-apisports-key": key }, cache: "no-store"
-    });
-    const data = await response.json();
+    let data: any;
+    try {
+      data = await cachedApi(`${BASE}/fixtures?team=${teamId}&season=${season}`, key);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : `Error consultando temporada ${season}`);
+      continue;
+    }
     const providerError = apiError(data);
     if (!response.ok || providerError) {
       errors.push(providerError || `Error consultando temporada ${season}`);
@@ -74,14 +91,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Partido no válido." }, { status: 400 });
     }
 
-    const fixtureResponse = await fetch(`${BASE}/fixtures?id=${fixtureId}`, {
-      headers: { "x-apisports-key": key }, cache: "no-store"
-    });
-    const fixtureData = await fixtureResponse.json();
-    const fixtureError = apiError(fixtureData);
-    if (!fixtureResponse.ok || fixtureError) {
-      throw new Error(fixtureError || "El proveedor no pudo consultar el partido.");
-    }
+    const fixtureData = await cachedApi(`${BASE}/fixtures?id=${fixtureId}`, key);
 
     const fixture = fixtureData.response?.[0];
     if (!fixture) {
