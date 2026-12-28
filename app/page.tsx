@@ -22,7 +22,7 @@ export default function Home() {
   const [analyses, setAnalyses] = useState<Record<number, Analysis>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);\n  const [batchRunning, setBatchRunning] = useState(false);\n  const [batchProgress, setBatchProgress] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -84,6 +84,19 @@ export default function Home() {
         <div className="stat"><span>POR COMENZAR / EN JUEGO</span><strong>{upcoming.length}</strong><small>Encuentros de la jornada</small></div>
         <div className="stat"><span>FINALIZADOS</span><strong>{completed.length}</strong><small>Resultados registrados</small></div>
         <div className="stat"><span>FILTRO DE REFERENCIA</span><strong>70%</strong><small>Frecuencia histórica objetivo</small></div>
+      </section>
+
+      <section className="top-ranking">
+        <div className="section-heading"><div><span className="eyebrow">SELECCIÓN AUTOMÁTICA</span><h2>TOP 10 OVER 3.5</h2></div><button className="analyze" onClick={analyzeBatch} disabled={batchRunning}>{batchRunning ? "Analizando…" : "Analizar próximos 10"} ↗</button></div>
+        <p className="ranking-note">Ranking provisional de los partidos evaluados, ordenado por frecuencia histórica combinada. El plan gratuito obliga a consultar por etapas.</p>
+        {batchProgress && <div className="notice">{batchProgress}{batchRunning ? " Mantén esta página abierta." : ""}</div>}
+        {Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 10).length === 0
+          ? <div className="empty">Todavía no hay partidos evaluados. Pulsa «Analizar próximos 10» para comenzar.</div>
+          : <div className="fixture-list">{Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 10).map(([id, a], index) => {
+            const match = fixtures.find(f => f.fixture.id === Number(id));
+            if (!match) return null;
+            return <article className="fixture" key={id}><div className="league"><span>#{index + 1} · {match.league.country} · {match.league.name}</span><span className="match-status">{a.combinedRate! >= 70 ? "SUPERA 70%" : "BAJO 70%"}</span></div><div className="match-main"><div className="team home"><img src={match.teams.home.logo} alt="" /><strong>{match.teams.home.name}</strong></div><div className="score"><b className={a.combinedRate! >= 70 ? "good" : ""}>{a.combinedRate}%</b><small>FRECUENCIA</small></div><div className="team away"><img src={match.teams.away.logo} alt="" /><strong>{match.teams.away.name}</strong></div></div><div className="analysis-detail"><span>Local: <b>{a.homeRate ?? "Sin datos"}{a.homeRate === null ? "" : "%"}</b> ({a.homeGames} juegos)</span><span>Visitante: <b>{a.awayRate ?? "Sin datos"}{a.awayRate === null ? "" : "%"}</b> ({a.awayGames} juegos)</span><small>Frecuencia histórica observada; no es una probabilidad predictiva.</small></div></article>;
+          })}</div>}
       </section>
 
       <div className="section-heading"><div><span className="eyebrow">CALENDARIO GLOBAL</span><h2>Partidos de hoy</h2></div><span className="timezone">◷ Caracas · UTC−4</span></div>
