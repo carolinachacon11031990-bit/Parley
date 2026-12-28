@@ -67,7 +67,12 @@ export default function Home() {
   async function analyzeBatch() {
     if (batchRunning) return;
     const candidates = fixtures.filter(f => !analyses[f.fixture.id]).slice(0, 5);
-    if (!candidates.length) { setBatchProgress("Los primeros 5 partidos ya tienen análisis."); return; }
+    if (!candidates.length) {
+      setBatchProgress(fixtures.length === 0
+        ? "No hay partidos cargados todavía. Revisa el aviso del calendario y vuelve a intentarlo cuando la conexión esté activa."
+        : "Los partidos disponibles ya tienen análisis.");
+      return;
+    }
     setBatchRunning(true);
     for (let i = 0; i < candidates.length; i++) {
       setBatchProgress(`Analizando ${i + 1} de ${candidates.length}: ${candidates[i].teams.home.name} – ${candidates[i].teams.away.name}`);
@@ -108,7 +113,7 @@ export default function Home() {
         <p className="ranking-note">Top 5 provisional de los partidos evaluados, ordenado por frecuencia histórica combinada. El plan gratuito obliga a consultar por etapas.</p>
         {batchProgress && <div className="notice">{batchProgress}{batchRunning ? " Mantén esta página abierta." : ""}</div>}
         {Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 5).length === 0
-          ? <div className="empty">Todavía no hay partidos evaluados. Pulsa «Analizar próximos 10» para comenzar.</div>
+          ? <div className="empty">Todavía no hay partidos evaluados. Cuando cargue el calendario, pulsa «Analizar próximos 5» para comenzar.</div>
           : <div className="fixture-list">{Object.entries(analyses).filter(([, a]) => a.combinedRate !== null).sort((x, y) => (y[1].combinedRate ?? -1) - (x[1].combinedRate ?? -1)).slice(0, 5).map(([id, a], index) => {
             const match = fixtures.find(f => f.fixture.id === Number(id));
             if (!match) return null;
