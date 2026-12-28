@@ -8,7 +8,7 @@ type Fixture = {
   teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } };
   goals: { home: number | null; away: number | null };
 };
-type Analysis = { homeRate: number; awayRate: number; combinedRate: number; homeGames: number; awayGames: number; sample: string };
+type Analysis = { homeRate: number | null; awayRate: number | null; combinedRate: number | null; homeGames: number; awayGames: number; sample: string };
 
 function localTime(date: string) {
   return new Intl.DateTimeFormat("es-VE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Caracas" }).format(new Date(date));
@@ -101,10 +101,10 @@ export default function Home() {
               <div className="team away"><img src={f.teams.away.logo} alt="" /><strong>{f.teams.away.name}</strong></div>
             </div>
             <div className="analysis-row">
-              <span>{a ? <>Frecuencia combinada: <b className={a.combinedRate >= 70 ? "good" : ""}>{a.combinedRate}%</b> <small>({a.sample})</small></> : "Análisis histórico de goles no calculado"}</span>
+              <span>{a ? <>Frecuencia combinada: <b className={a.combinedRate !== null && a.combinedRate >= 70 ? "good" : ""}>{a.combinedRate === null ? "Sin datos" : `${a.combinedRate}%`}</b> <small>({a.sample})</small></> : "Análisis histórico de goles no calculado"}</span>
               <button className="analyze" onClick={() => analyze(f.fixture.id)}>{a ? "Actualizar análisis" : "Analizar +3.5"} ↗</button>
             </div>
-            {a && <div className="analysis-detail"><span>Local: <b>{a.homeRate}%</b> en {a.homeGames} juegos</span><span>Visitante: <b>{a.awayRate}%</b> en {a.awayGames} juegos</span><small>Frecuencia observada, no probabilidad predictiva.</small></div>}
+            {a && <div className="analysis-detail"><span>Local: <b>{a.homeRate === null ? "Sin datos" : `${a.homeRate}%`}</b> en {a.homeGames} juegos</span><span>Visitante: <b>{a.awayRate === null ? "Sin datos" : `${a.awayRate}%`}</b> en {a.awayGames} juegos</span><small>Frecuencia observada, no probabilidad predictiva.</small></div>}
           </article>;
         })}</div>}
       <footer><span>OVER 3.5 RADAR</span><span>Estadísticas informativas · No garantiza resultados</span><span>Actualización automática cada hora</span></footer>
