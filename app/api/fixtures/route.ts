@@ -15,7 +15,17 @@ export async function GET() {
     });
     const data = await response.json();
     if (!response.ok || data.errors && Object.keys(data.errors).length) {
-      return NextResponse.json({ error: "La API de fútbol rechazó la solicitud. Revisa tu clave o el límite del plan." }, { status: 502 });
+      const details = Array.isArray(data.errors)
+        ? data.errors.join("; ")
+        : typeof data.errors === "object"
+          ? Object.entries(data.errors).filter(([, value]) => value !== null && value !== "" && value !== false).map(([name, value]) => `${name}: ${String(value)}`).join("; ")
+          : String(data.errors || "");
+      console.error("API-Football fixtures error", response.status, details);
+      return NextResponse.json({
+        error: details
+          ? `API-Football: ${details}`
+          : `API-Football respondió con estado ${response.status}. Revisa la clave y el límite de tu plan.`
+      }, { status: 502 });
     }
     return NextResponse.json({ fixtures: data.response || [], date, timezone: "America/Caracas" });
   } catch {
